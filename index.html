@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17443c">
+<title>숫자 타일</title>
+<style>
+  :root { --felt: #17443c; --felt2: #1f574d; --line: #3d7a6e; --ink: #f1f7f4; --dim: #a9cbc2; --rack: #0f302a;
+    --go: #ffcf4a; --bad: #ff7a6b; --tw: clamp(32px, 9.4vw, 46px) }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent }
+  [hidden] { display: none !important }
+  html, body { margin: 0; height: 100%; background: var(--felt); color: var(--ink); overscroll-behavior: none; word-break: keep-all; overflow-wrap: anywhere;
+    font: 16px/1.45 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "PingFang SC", "Microsoft YaHei", sans-serif }
+  button, input, select { font: inherit; color: inherit; border: 0; border-radius: 10px }
+  button { cursor: pointer; touch-action: manipulation }
+  :focus-visible { outline: 3px solid var(--go); outline-offset: 2px }
+  .btn { min-height: 46px; padding: 8px 14px; background: var(--felt2); font-weight: 600 }
+  .btn.go { background: var(--go); color: #2b2200 }
+  .btn:disabled { opacity: .45; cursor: default }
+  .small { min-height: 38px; padding: 4px 10px; background: var(--felt2); font-size: 14px }
+
+  #app { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); max-width: 900px; margin: auto;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
+  #bar { display: flex; gap: 6px; align-items: center; padding: 8px 10px 6px }
+  #info { flex: 1; min-width: 0; font-size: 14px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  #seats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 0 10px 8px }
+  .seat { min-width: 0; padding: 5px 8px; border-radius: 10px; background: var(--felt2); font-size: 13px; line-height: 1.35 }
+  .seat b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px }
+  .seat.on { background: var(--go); color: #2b2200 }
+  .seat.off { opacity: .5 }
+
+  #table { overflow-y: auto; padding: 8px 10px; background: #0002; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px 8px }
+  .set { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px; border-radius: 10px; background: #0003; border: 2px solid transparent }
+  .set.bad { border-color: var(--bad) }
+  .put { min-width: var(--tw); min-height: calc(var(--tw) * 1.3); border: 2px dashed var(--go); background: none; color: var(--go); font-weight: 700; font-size: 20px }
+  .put.new { flex: 1 1 100%; font-size: 16px }
+  .tile { width: var(--tw); height: calc(var(--tw) * 1.3); padding: 0; border-radius: 7px; background: #fffaf0; box-shadow: 0 2px 0 #cbbf9f;
+    display: grid; align-content: center; justify-items: center; font-weight: 800; font-size: calc(var(--tw) * .52); line-height: 1; user-select: none }
+  #table .tile { --tw: clamp(29px, 8.1vw, 42px) }
+  .tile i { font-style: normal; font-size: .5em; margin-top: 3px }
+  .c0 { color: #c8201c } .c1 { color: #1a57c9 } .c2 { color: #1c1c1c } .c3 { color: #b45a00 } .c4 { color: #7a2bbd }
+  .tile.last { background: #fff0b8 }
+  .tile.mine { background: #d8f5dc }
+  .tile.sel { outline: 3px solid var(--go); outline-offset: 0; transform: translateY(-4px) }
+
+  #rack { background: var(--rack); padding: 8px 10px 10px }
+  #tip { min-height: 24px; font-size: 15px; font-weight: 600 }
+  #clock { font-weight: 700; font-variant-numeric: tabular-nums } #clock.hurry { color: var(--bad) }
+  #hand { display: flex; flex-wrap: wrap; gap: 6px 4px; padding: 6px 0 8px; max-height: 33dvh; overflow-y: auto; min-height: calc(var(--tw) * 1.3 + 14px) }
+  #acts { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr); gap: 6px }
+  #acts .btn { padding: 8px 6px; font-size: 15px }
+
+  #cover { position: fixed; inset: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: var(--felt) }
+  #cover.over { background: #0b221ef2 }
+  .card { width: min(400px, 100%); display: grid; gap: 12px }
+  .card h1 { margin: 0; font-size: 34px; line-height: 1.15 }
+  .card p { margin: 0; color: var(--dim) }
+  .card input { width: 100%; min-height: 48px; padding: 8px 14px; background: var(--rack); font-size: 17px }
+  .row { display: flex; gap: 8px; align-items: center } .row > :first-child { flex: 1; min-width: 0 }
+  .code { font-size: 40px; font-weight: 800; letter-spacing: 6px; color: var(--go); user-select: all }
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+  .list li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 10px; background: var(--felt2) }
+  .list span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .list span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums }
+  select.small option { color: #111 }
+  dialog { width: min(460px, calc(100vw - 24px)); max-height: 86dvh; border: 0; border-radius: 16px; padding: 20px; background: var(--rack); color: var(--ink) }
+  dialog::backdrop { background: #000a }
+  dialog h2 { margin: 0 0 8px } dialog ul { margin: 0 0 16px; padding-left: 20px } dialog li { margin: 7px 0 }
+  #toast { position: fixed; left: 50%; top: 88px; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 10px 16px; border-radius: 10px;
+    background: #fff; color: #17332d; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 5 }
+  #toast.on { opacity: 1 }
+</style>
+</head>
+<body>
+<div id="app" hidden>
+  <header>
+    <div id="bar"><span id="info"></span></div>
+    <div id="seats"></div>
+  </header>
+  <main id="table"></main>
+  <footer id="rack">
+    <div class="row"><div id="tip" role="status"></div><span id="clock"></span></div>
+    <div id="hand"></div>
+    <div id="acts"></div>
+  </footer>
+</div>
+<div id="cover"></div>
+<dialog id="rules"></dialog>
+<div id="toast" role="alert"></div>
+
+<!-- ===== 규칙 (화면·통신과 무관, test/rules.mjs 가 이 블록만 꺼내 시험) ===== -->
+<script id="engine">
+// 타일 번호 0~103 = 색(26장씩) × 두 벌 × 1~13, 104·105 = 조커
+const JOKER = 104, TILES = 106, DEAL = 14, OPEN = 30, SEATS = 4, TURN_MS = 120000, AWAY_MS = 45000;
+const num = i => i >= JOKER ? 0 : i % 13 + 1, col = i => i >= JOKER ? 4 : Math.floor(i / 26);
+
+// 올바른 묶음이면 {order, value}, 아니면 null. 조커 위치가 애매하면 점수가 큰 쪽.
+function checkSet(ids) {
+  const len = ids.length, js = ids.filter(i => i >= JOKER), ns = ids.filter(i => i < JOKER).sort((a, b) => num(a) - num(b) || a - b);
+  if (len < 3 || len > 13 || !ns.length) return null;
+  const cols = new Set(ns.map(col)), nums = new Set(ns.map(num));
+  let best = null;
+  if (len <= 4 && nums.size === 1 && cols.size === ns.length) best = { order: [...ns, ...js], value: num(ns[0]) * len };
+  if (cols.size === 1 && nums.size === ns.length) {
+    const max = num(ns.at(-1)), extra = len - (max - num(ns[0]) + 1);
+    if (extra >= 0) {
+      const hi = Math.min(13, max + extra), by = new Map(ns.map(i => [num(i), i])), rest = [...js], order = [];
+      let value = 0;
+      for (let n = hi - len + 1; n <= hi; n++) { order.push(by.has(n) ? by.get(n) : rest.shift()); value += n }
+      if (!best || value > best.value) best = { order, value };
+    }
+  }
+  return best;
+}
+const handValue = h => h.reduce((s, i) => s + (num(i) || 30), 0);
+const setKey = s => [...s].sort((a, b) => a - b).join();
+
+function deal(S, now) {
+  const pool = Array.from({ length: TILES }, (_, i) => i), r = new Uint32Array(1);
+  for (let i = TILES - 1; i > 0; i--) { crypto.getRandomValues(r); const j = r[0] % (i + 1);[pool[i], pool[j]] = [pool[j], pool[i]] }
+  const n = S.seats.length;
+  S.hands = S.seats.map(() => pool.splice(0, DEAL));
+  Object.assign(S, { phase: 'play', pool, table: [], opened: S.seats.map(() => false), passes: 0, last: null, result: null });
+  S.first = ((S.first ?? -1) + 1) % n; S.turn = S.first; S.turnNo = (S.turnNo || 0) + 1; S.began = now;
+}
+function nextTurn(S, now) { S.turn = (S.turn + 1) % S.seats.length; S.turnNo++; S.began = now }
+function finish(S, w) {
+  const val = S.hands.map(handValue), gain = val.map(v => val[w] - v);
+  gain[w] = -gain.reduce((a, b) => a + b, 0);
+  S.seats.forEach((p, i) => p.score += gain[i]);
+  S.phase = 'end'; S.result = { winner: w, val, gain }; S.turnNo++;
+}
+// 뽑기. 더미가 비었으면 넘기기. 모두 연달아 넘기면 남은 점수가 가장 작은 사람이 승리.
+function drawTile(S, seat, now, why) {
+  if (S.phase !== 'play' || seat !== S.turn) return 'turn';
+  const got = S.pool.length ? S.pool.pop() : null;
+  if (got === null) S.passes++; else { S.hands[seat].push(got); S.passes = 0 }
+  S.last = { k: why || (got === null ? 'pass' : 'draw'), seat, tiles: [], got };
+  if (S.passes >= S.seats.length) { const v = S.hands.map(handValue); finish(S, v.indexOf(Math.min(...v))) }
+  else nextTurn(S, now);
+  return null;
+}
+// 차례가 끝났을 때의 판 전체를 받아서 검사. 거절하면 이유를 돌려주고 상태는 그대로.
+function playTable(S, seat, table, now) {
+  if (S.phase !== 'play' || seat !== S.turn) return 'turn';
+  if (!Array.isArray(table) || !table.every(s => Array.isArray(s) && s.every(i => Number.isInteger(i) && i >= 0 && i < TILES))) return 'bad';
+  const all = table.flat(), old = new Set(S.table.flat()), hand = new Set(S.hands[seat]), added = all.filter(i => !old.has(i));
+  if (new Set(all).size !== all.length || all.length - added.length !== old.size) return 'bad';
+  if (!added.length || added.some(i => !hand.has(i))) return 'bad';
+  const sets = table.map(checkSet);
+  if (sets.includes(null)) return 'bad';
+  if (!S.opened[seat]) {
+    const was = new Set(S.table.map(setKey)), fresh = table.map((s, i) => i).filter(i => !was.has(setKey(table[i])));
+    if (fresh.some(i => table[i].some(t => old.has(t))) || fresh.reduce((s, i) => s + sets[i].value, 0) < OPEN) return 'open';
+    S.opened[seat] = true;
+  }
+  S.table = sets.map(s => s.order);
+  S.hands[seat] = S.hands[seat].filter(i => !added.includes(i));
+  S.passes = 0; S.last = { k: 'play', seat, tiles: added };
+  if (S.hands[seat].length) nextTurn(S, now); else finish(S, seat);
+  return null;
+}
+// 한 사람에게 보여 줄 상태. 남의 패와 더미 내용은 넣지 않는다.
+function viewFor(S, me, online, now) {
+  const last = S.last && { ...S.last, got: S.last.seat === me ? S.last.got : null };
+  return { v: S.v, phase: S.phase, me, turn: S.turn, turnNo: S.turnNo, left: S.phase === 'play' ? S.began + TURN_MS - now : 0,
+    table: S.table || [], pool: S.pool ? S.pool.length : 0, last, result: S.result, hand: S.hands?.[me] || [], opened: !!S.opened?.[me],
+    seats: S.seats.map((p, i) => ({ name: p.name, score: p.score, online: online[i], n: S.hands?.[i]?.length || 0 })) };
+}
+</script>
+
+<!-- ===== 문구 ===== -->
+<script>
+const TEXT = {
+  ko: {
+    label: '한국어', title: '숫자 타일', sub: '2~4명이 함께하는 온라인 보드게임', name: '이름', create: '방 만들기', code: '방 코드', join: '참가', rules: '게임 방법', close: '닫기',
+    share: '초대 링크 보내기', copied: '초대 링크를 복사했습니다', roomCode: '방 코드', wait: '방장이 시작하기를 기다리고 있습니다', needTwo: '2명부터 시작할 수 있습니다', start: '게임 시작',
+    connecting: '연결 중…', hostGone: '방장 연결을 기다리는 중…', offline: '인터넷 연결을 확인하는 중…', noHost: '방장이 응답하지 않습니다. 방 코드를 확인하세요.',
+    started: '이미 게임이 시작된 방입니다. 이번 판이 끝난 뒤 다시 참가하세요.', full: '자리가 모두 찼습니다.', moved: '다른 탭에서 이 방을 열었습니다.', badCode: '방 코드는 6글자입니다.', needName: '이름을 입력하세요.', https: 'https 주소로 열어야 합니다.',
+    yourTurn: '내 차례입니다. 타일을 고르세요.', turnOf: n => `${n} 차례`, draw: '한 장 뽑기', pass: '넘기기', end: '차례 끝내기', undo: '되돌리기', byNum: '숫자순', byCol: '색깔순',
+    newSet: '새 묶음으로 놓기', addHere: '여기에 놓기', toHand: '손으로 되돌리기', open: n => `첫 등록 ${n} / 30점`, fix: '빨간 테두리 묶음이 아직 완성되지 않았습니다', ready: '차례를 끝낼 수 있습니다', pick: '놓을 곳을 누르세요',
+    lock: '첫 등록(내 타일로 30점)을 먼저 해야 판의 타일을 쓸 수 있습니다.', reject: '놓을 수 없는 배치라서 되돌렸습니다.', sending: '보내는 중…',
+    log: { draw: n => `${n}: 한 장 뽑음`, pass: n => `${n}: 넘김`, time: n => `${n}: 시간 초과`, play: (n, c) => `${n}: ${c}장 놓음` },
+    pool: n => `남은 타일 ${n}`, tiles: n => `${n}장`, pts: n => `${n}점`, me: '나', host: '방장', win: n => `${n} 승리!`, left: '남은 패', next: '다음 판', waitNext: '방장이 다음 판을 열기를 기다리고 있습니다',
+    exit: '나가기', exitAsk: '방에서 나갈까요?', exitHost: '방장이 나가면 게임이 멈춥니다. 나갈까요?', lang: '언어', colors: ['빨강', '파랑', '검정', '주황'], joker: '조커',
+    how: ['각자 14장으로 시작합니다. 손에 든 타일을 먼저 모두 내려놓으면 이깁니다.', '같은 숫자, 다른 색 3~4장이 한 묶음입니다. 예: 빨강 7, 파랑 7, 검정 7', '같은 색, 이어지는 숫자 3장 이상도 한 묶음입니다. 예: 파랑 4, 5, 6',
+      '처음 내려놓을 때는 내 타일만으로 합계 30점 이상이어야 합니다.', '그다음부터는 판의 타일을 나누고 옮겨도 됩니다. 차례가 끝날 때 모든 묶음이 완성되어 있어야 합니다.', '조커는 아무 타일이나 대신합니다. 손에 남으면 30점 감점입니다.',
+      '내려놓을 타일이 없으면 한 장 뽑고 차례가 넘어갑니다. 제한 시간은 2분입니다.', '조작: 타일을 눌러 고른 뒤, 점선으로 표시된 곳을 누르면 옮겨집니다.']
+  },
+  en: {
+    label: 'English', title: 'Number Tiles', sub: 'An online board game for 2–4 players', name: 'Your name', create: 'Create room', code: 'Room code', join: 'Join', rules: 'How to play', close: 'Close',
+    share: 'Send invite link', copied: 'Invite link copied', roomCode: 'Room code', wait: 'Waiting for the host to start', needTwo: 'You need at least 2 players', start: 'Start game',
+    connecting: 'Connecting…', hostGone: 'Waiting for the host to reconnect…', offline: 'Checking your connection…', noHost: 'The host is not responding. Check the room code.',
+    started: 'This game has already started. Join again after this round.', full: 'This room is full.', moved: 'This room was opened in another tab.', badCode: 'Room codes have 6 characters.', needName: 'Enter your name.', https: 'Open this page over https.',
+    yourTurn: 'Your turn. Pick tiles.', turnOf: n => `${n}'s turn`, draw: 'Draw a tile', pass: 'Pass', end: 'End turn', undo: 'Undo', byNum: 'By number', byCol: 'By color',
+    newSet: 'Place as a new set', addHere: 'Place here', toHand: 'Return to hand', open: n => `First play ${n} / 30 points`, fix: 'Sets outlined in red are not complete', ready: 'You can end your turn', pick: 'Tap where to place them',
+    lock: 'Make your first play (30 points from your own tiles) before using tiles on the table.', reject: 'That layout is not allowed, so it was undone.', sending: 'Sending…',
+    log: { draw: n => `${n} drew a tile`, pass: n => `${n} passed`, time: n => `${n} ran out of time`, play: (n, c) => `${n} placed ${c}` },
+    pool: n => `${n} left to draw`, tiles: n => `${n} tiles`, pts: n => `${n} pts`, me: 'you', host: 'host', win: n => `${n} wins!`, left: 'Tiles left', next: 'Next round', waitNext: 'Waiting for the host to open the next round',
+    exit: 'Leave', exitAsk: 'Leave this room?', exitHost: 'The game stops if the host leaves. Leave anyway?', lang: 'Language', colors: ['red', 'blue', 'black', 'orange'], joker: 'joker',
+    how: ['Everyone starts with 14 tiles. The first player to place every tile wins.', 'A set can be 3–4 tiles of the same number in different colors. Example: red 7, blue 7, black 7', 'A set can also be 3 or more numbers in a row in one color. Example: blue 4, 5, 6',
+      'Your first play must total at least 30 points, using only your own tiles.', 'After that you may split and move tiles on the table. Every set must be complete when your turn ends.', 'A joker stands for any tile. Left in your hand, it costs 30 points.',
+      'If you cannot place a tile, draw one and your turn ends. Each turn lasts up to 2 minutes.', 'Controls: tap tiles to pick them, then tap a dashed area to move them there.']
+  },
+  zh: {
+    label: '中文', title: '数字牌', sub: '2～4人在线桌游', name: '你的名字', create: '创建房间', code: '房间代码', join: '加入', rules: '玩法说明', close: '关闭',
+    share: '发送邀请链接', copied: '邀请链接已复制', roomCode: '房间代码', wait: '等待房主开始游戏', needTwo: '至少需要2人才能开始', start: '开始游戏',
+    connecting: '连接中…', hostGone: '正在等待房主重新连接…', offline: '正在检查网络连接…', noHost: '房主没有响应，请检查房间代码。',
+    started: '该房间的游戏已经开始，请在本局结束后再加入。', full: '房间已满。', moved: '该房间已在另一个标签页中打开。', badCode: '房间代码为6个字符。', needName: '请输入名字。', https: '请使用 https 地址打开。',
+    yourTurn: '轮到你了，请选牌。', turnOf: n => `轮到 ${n}`, draw: '摸一张牌', pass: '跳过', end: '结束回合', undo: '撤销', byNum: '按数字', byCol: '按颜色',
+    newSet: '放为新牌组', addHere: '放在这里', toHand: '收回手牌', open: n => `首次出牌 ${n} / 30 分`, fix: '红框牌组尚未完成', ready: '可以结束回合', pick: '点选要放置的位置',
+    lock: '必须先完成首次出牌（只用自己的牌凑满30分），才能使用桌面上的牌。', reject: '该摆法不符合规则，已撤销。', sending: '发送中…',
+    log: { draw: n => `${n} 摸了一张牌`, pass: n => `${n} 跳过`, time: n => `${n} 超时`, play: (n, c) => `${n} 出了 ${c} 张` },
+    pool: n => `剩余牌 ${n}`, tiles: n => `${n} 张`, pts: n => `${n} 分`, me: '我', host: '房主', win: n => `${n} 获胜！`, left: '剩余手牌', next: '下一局', waitNext: '等待房主开始下一局',
+    exit: '退出', exitAsk: '要退出房间吗？', exitHost: '房主退出后游戏会停止。确定退出吗？', lang: '语言', colors: ['红', '蓝', '黑', '橙'], joker: '百搭牌',
+    how: ['每人起始14张牌，最先出完所有手牌的人获胜。', '相同数字、不同颜色的3～4张牌为一组。例：红7、蓝7、黑7', '同一颜色的3张以上连续数字也为一组。例：蓝4、5、6',
+      '首次出牌只能用自己的牌，合计必须达到30分。', '之后可以拆分和移动桌面上的牌，但回合结束时所有牌组都必须完整。', '百搭牌可以代替任意牌，留在手里扣30分。',
+      '无牌可出时摸一张牌并结束回合。每回合限时2分钟。', '操作：点选要移动的牌，再点虚线区域即可放置。']
+  }
+};
+</script>
+
+<!-- ===== 통신·방·화면 ===== -->
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e };
+const enc = s => new TextEncoder().encode(s);
+const P = new URLSearchParams(location.search).get('p') || '';     // 한 브라우저에서 여러 명을 띄울 때 저장값 구분 (?p=2)
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem('nt' + P + k)) } catch { return null } },
+  set(k, v) { try { localStorage.setItem('nt' + P + k, JSON.stringify(v)) } catch { } }
+};
+const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const rand = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => ABC[b % 32]).join('');
+
+const guess = (navigator.language || 'en').slice(0, 2);
+let lang = TEXT[store.get('lang')] ? store.get('lang') : TEXT[guess] ? guess : 'en', t = TEXT[lang];
+let id = store.get('id'); if (!id) store.set('id', id = rand(16));
+
+// ---------- 중계: 공용 MQTT 서버 두 곳에 동시에 붙는다. 하나가 죽어도 게임은 이어진다 ----------
+// 내용은 방 코드로 만든 키로 암호화한다. ponytail: 공용 무료 서버라 보장은 없다. 자주 쓰게 되면 여기 주소만 전용 서버로 교체.
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+let key, base, nets = [];
+async function useRoom(code) {
+  const m = await crypto.subtle.importKey('raw', enc(code), 'PBKDF2', false, ['deriveBits']);
+  const b = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc('number-tiles'), iterations: 100000 }, m, 384));
+  base = 'number-tiles/' + Array.from(b.slice(0, 16), x => x.toString(16).padStart(2, '0')).join('') + '/';
+  key = await crypto.subtle.importKey('raw', b.slice(16), 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+function connect(url, topic, onReady, onMsg) {
+  const str = s => { const b = enc(s); return [b.length >> 8, b.length & 255, ...b] };
+  const pkt = (type, body) => { const len = []; let n = body.length; do { len.push(n % 128 | (n > 127 ? 128 : 0)); n >>= 7 } while (n); return Uint8Array.from([type, ...len, ...body]) };
+  const net = { ready: false, heard: 0 };
+  let ws, buf, patience = 4000;
+  function redo() { net.ready = false; const old = ws; ws = null; old.onopen = old.onmessage = old.onclose = null; old.close(); go() }
+  function go() {
+    buf = new Uint8Array(0); net.heard = Date.now();
+    const me = ws = new WebSocket(url, 'mqtt');
+    ws.binaryType = 'arraybuffer';
+    setTimeout(() => { if (me === ws && me.readyState === 0) { patience = Math.min(patience * 2, 20000); redo() } }, patience);   // 첫 연결이 가끔 10초쯤 멈춘다
+    ws.onopen = () => me.send(pkt(0x10, [...str('MQTT'), 4, 2, 0, 30, ...str('nt' + rand(16))]));
+    ws.onclose = () => { if (me === ws) { net.ready = false; setTimeout(go, 2000) } };
+    ws.onmessage = e => {
+      net.heard = Date.now();
+      const add = new Uint8Array(e.data), all = new Uint8Array(buf.length + add.length); all.set(buf); all.set(add, buf.length); buf = all;
+      for (;;) {
+        let len = 0, i = 1, shift = 0, more = true;
+        while (more && i < buf.length) { len |= (buf[i] & 127) << shift; shift += 7; more = buf[i++] > 127 }
+        if (more || buf.length < i + len) return;
+        const type = buf[0] >> 4, body = buf.slice(i, i + len); buf = buf.slice(i + len);
+        if (type === 2) me.send(pkt(0x82, [0, 1, ...str(topic), 0]));
+        else if (type === 9) { net.ready = true; patience = 4000; onReady() }
+        else if (type === 3) onMsg(body.slice(2 + (body[0] << 8 | body[1])));
+      }
+    };
+  }
+  net.send = (tp, bytes) => { if (net.ready && ws.readyState === 1) ws.send(pkt(0x30, [...str(tp), ...bytes])) };
+  net.check = limit => {                                            // 폰이 잠들었다 깨면 소켓이 죽은 채 열린 것처럼 보인다
+    if (ws.readyState === 1) ws.send(pkt(0xC0, []));
+    if (Date.now() - net.heard > limit) redo();
+  };
+  go(); return net;
+}
+async function post(to, obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc(JSON.stringify(obj))));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+  for (const n of nets) n.send(base + to, out);
+}
+function listen(topic, onReady, onMsg) {
+  nets = BROKERS.map(u => connect(u, base + topic, onReady, async b => {
+    let m; try { m = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12)))) } catch { return }
+    if (m && typeof m === 'object') onMsg(m);
+  }));
+}
+setInterval(() => nets.forEach(n => n.check(25000)), 10000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { nets.forEach(n => n.check(12000)); if (room && !S) hi(); awake() } });
+const awake = () => { if (room) navigator.wakeLock?.request('screen').catch(() => { }) };
+
+// ---------- 방장: 진짜 상태 S 는 방장 브라우저에만 있다 ----------
+let room = '', S = null, seen = {}, wasOnline = '', lastTick = 0;
+const cleanName = s => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 12) || '?';
+const online = () => S.seats.map((p, i) => i === 0 || Date.now() - (seen[p.id] || 0) < 12000);
+function sendView(i, rej) {
+  const v = viewFor(S, i, online(), Date.now()); if (rej) v.rej = rej;
+  if (i === 0) accept(v); else post(S.seats[i].id, v);
+}
+function commit() { S.v++; wasOnline = online().join(); store.set('host', { room, S }); S.seats.forEach((_, i) => sendView(i)) }
+function act(i, m) {
+  if (m.turnNo !== S.turnNo) return 'late';
+  const err = m.a === 'draw' ? drawTile(S, i, Date.now()) : playTable(S, i, m.table, Date.now());
+  if (!err) commit();
+  return err;
+}
+function hostMsg(m) {
+  if (typeof m.id !== 'string' || !/^[A-Z2-9]{16}$/.test(m.id)) return;
+  const i = S.seats.findIndex(p => p.id === m.id);
+  if (i === 0) return;
+  if (i < 0) {
+    if (m.k !== 'hi') return;
+    if (S.phase !== 'lobby') return post(m.id, { err: 'started' });
+    if (S.seats.length >= SEATS) return post(m.id, { err: 'full' });
+    S.seats.push({ id: m.id, name: cleanName(m.name), score: 0 }); seen[m.id] = Date.now();
+    return commit();
+  }
+  seen[m.id] = Date.now();
+  if (m.k === 'act') { const err = act(i, m); if (err) sendView(i, err === 'late' ? undefined : err) }
+  else if (m.v < S.v) sendView(i);
+  else post(m.id, { same: 1, left: S.phase === 'play' ? S.began + TURN_MS - Date.now() : 0 });
+}
+function tick() {
+  const now = Date.now(), gap = now - lastTick; lastTick = now;
+  if (gap > 5000) { S.began += gap; for (const k in seen) seen[k] += gap }     // 방장 폰이 잠든 동안은 시간을 세지 않는다
+  if (S.phase === 'lobby') {
+    const on = online(); if (on.includes(false)) { S.seats = S.seats.filter((_, i) => on[i]); return commit() }
+  }
+  if (S.phase === 'play' && now > S.began + (online()[S.turn] ? TURN_MS + 1500 : AWAY_MS)) { drawTile(S, S.turn, now, 'time'); return commit() }
+  if (online().join() !== wasOnline) commit();
+}
+async function hostRoom(code, saved) {
+  // 방장이 자기 초대 링크를 다시 열면 새 탭이 방장을 넘겨받고 옛 탭은 물러난다
+  navigator.locks?.request('nt' + P + code, { steal: true }, () => new Promise(() => { })).catch(() => leave('moved'));
+  await useRoom(code); room = code; history.replaceState(null, '', '#' + code);
+  S = saved || { v: 0, phase: 'lobby', seats: [{ id, name: myName(), score: 0 }], turnNo: 0 };
+  const now = Date.now(); lastTick = S.began = now; S.seats.forEach(p => seen[p.id] = now);
+  listen('h', () => render(), hostMsg);
+  setInterval(tick, 1000); awake(); commit();
+}
+
+// ---------- 참가자 ----------
+let hostSeen = 0, joinAt = 0, pending = null;
+const hi = () => post('h', pending || { k: 'hi', id, name: myName(), v: V ? V.v : 0 });
+async function joinRoom(code) {
+  await useRoom(code); room = code; history.replaceState(null, '', '#' + code);
+  store.set('room', code); joinAt = Date.now(); listen(id, hi, accept); render(); awake();
+  setInterval(() => {
+    if (pending || Date.now() - hostSeen > 3500) hi();
+    if (!V && Date.now() - joinAt > 15000) leave(nets.some(n => n.ready) ? 'noHost' : 'offline');
+    if ((Date.now() - hostSeen > 12000) !== lost) { lost = !lost; render() }
+  }, 2000);
+}
+function leave(why) {
+  sessionStorage.setItem('ntwhy' + P, why || ''); history.replaceState(null, '', location.pathname + location.search); location.reload();
+}
+
+// ---------- 내 화면 상태 ----------
+let V = null, lost = false, endsAt = 0, work = [], hand = [], sel = new Set(), byCol = store.get('byCol') ?? true;
+const myTurn = () => V?.phase === 'play' && V.turn === V.me && !pending;
+const placed = () => { const mine = new Set(V.hand); return work.flat().filter(i => mine.has(i)) };
+const myName = () => cleanName(store.get('name'));
+function accept(m) {
+  if (m.err) return leave(m.err === 'full' ? 'full' : 'started');
+  hostSeen = Date.now();
+  if (m.same) { endsAt = hostSeen + m.left; return }
+  if (V && (m.v < V.v || (m.v === V.v && !m.rej))) return;
+  const fresh = !V || V.turnNo !== m.turnNo || V.phase !== m.phase || m.rej, turned = !V || V.turnNo !== m.turnNo;
+  V = m; endsAt = hostSeen + m.left;
+  if (fresh) { pending = null; reset() }
+  if (m.rej) toast(t.reject);
+  if (turned && myTurn()) navigator.vibrate?.(80);
+  render();
+}
+function reset() { work = V.table.map(s => [...s]); hand = [...V.hand]; sel.clear() }
+function toggle(i) {
+  if (!myTurn()) return;
+  if (!V.opened && V.table.some(s => s.includes(i))) return toast(t.lock);
+  sel.has(i) ? sel.delete(i) : sel.add(i); render();
+}
+// 고른 타일을 옮긴다. to = 묶음 번호 | 'new' | 'hand'
+function moveTo(to) {
+  if (!myTurn() || !sel.size) return;
+  const own = new Set(V.hand), old = new Set(V.table.flat());
+  if (!V.opened && typeof to === 'number' && work[to].some(i => old.has(i))) return toast(t.lock);
+  const ids = [...sel].filter(i => to !== 'hand' || own.has(i)), dest = typeof to === 'number' ? work[to] : [];
+  for (const s of work) if (s !== dest) s.splice(0, s.length, ...s.filter(i => !ids.includes(i)));
+  hand = hand.filter(i => !ids.includes(i));
+  if (to === 'hand') hand.push(...ids); else dest.push(...ids.filter(i => !dest.includes(i)));
+  if (to === 'new') work.push(dest);
+  work = work.filter(s => s.length).map(s => checkSet(s)?.order || s.sort((a, b) => (num(a) || 99) - (num(b) || 99) || a - b));
+  sel.clear(); render();
+}
+function openPoints() { const own = new Set(V.hand); return work.reduce((s, x) => s + (x.every(i => own.has(i)) && checkSet(x)?.value || 0), 0) }
+function canEnd() { return placed().length > 0 && work.every(s => checkSet(s)) && (V.opened || openPoints() >= OPEN) }
+function send(a) {
+  if (!myTurn() || (a === 'play' && !canEnd())) return;
+  const m = { k: 'act', id, turnNo: V.turnNo, a, table: a === 'play' ? work : undefined };
+  if (S) { if (act(0, m)) { reset(); render() } return }
+  pending = m; sel.clear(); hi(); render();
+}
+
+// ---------- 그리기 ----------
+let toastTimer;
+function toast(s) { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), 2600) }
+const btn = (text, cls, onclick, more) => el('button', { type: 'button', className: cls, textContent: text, onclick, ...more });
+function langSelect() {
+  const s = el('select', { className: 'small', ariaLabel: t.lang, onchange() { store.set('lang', lang = s.value); t = TEXT[lang]; render() } },
+    ...Object.entries(TEXT).map(([k, v]) => el('option', { value: k, textContent: v.label })));
+  s.value = lang; return s;
+}
+function showRules() {
+  $('rules').replaceChildren(el('h2', { textContent: t.rules }), el('ul', {}, ...t.how.map(x => el('li', { textContent: x }))), btn(t.close, 'btn go', () => $('rules').close()));
+  $('rules').showModal();
+}
+function askLeave() { if (confirm(S ? t.exitHost : t.exitAsk)) leave() }
+function tile(i, mine, last) {
+  const n = num(i), c = col(i), b = btn('', `tile c${c}`, () => toggle(i), { ariaLabel: n ? `${t.colors[c]} ${n}` : t.joker, ariaPressed: String(sel.has(i)) });
+  if (sel.has(i)) b.classList.add('sel'); else if (mine) b.classList.add('mine'); else if (last) b.classList.add('last');
+  b.dataset.i = i; b.append(n ? String(n) : '★', el('i', { textContent: n ? '●■▲◆'[c] : 'J' }));   // 색을 구분하기 어려운 사람용 모양
+  return b;
+}
+function render() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang; document.title = (myTurn() ? '● ' : '') + t.title;
+  const focus = document.activeElement?.dataset?.i, game = V && V.phase !== 'lobby';
+  $('app').hidden = !game; $('cover').hidden = V?.phase === 'play'; $('cover').classList.toggle('over', !!game);
+  if (game) renderGame();
+  if (V?.phase !== 'play') renderCover();
+  if (focus) document.querySelector(`[data-i="${focus}"]`)?.focus({ preventScroll: true });
+}
+function renderGame() {
+  const name = i => V.seats[i].name, L = V.last, my = myTurn();
+  $('info').textContent = [t.pool(V.pool), L && t.log[L.k](name(L.seat), L.tiles.length)].filter(Boolean).join(' · ');
+  $('bar').replaceChildren($('info'), langSelect(), btn('?', 'small', showRules, { ariaLabel: t.rules }), btn('✕', 'small', askLeave, { ariaLabel: t.exit }));
+  $('seats').replaceChildren(...V.seats.map((p, i) => {
+    const on = V.phase === 'play' && i === V.turn;
+    return el('div', { className: `seat${on ? ' on' : ''}${p.online ? '' : ' off'}` }, el('b', { textContent: p.name + (i === V.me ? ` (${t.me})` : '') }),
+      t.tiles(p.n));
+  }));
+  const own = new Set(V.hand), last = new Set(L?.tiles), picking = my && sel.size > 0;
+  $('table').replaceChildren(...work.map((s, k) => {
+    const box = el('div', { className: 'set' + (checkSet(s) ? '' : ' bad') }, ...s.map(i => tile(i, own.has(i), last.has(i))));
+    if (picking && !s.every(i => sel.has(i)) && (V.opened || s.every(i => own.has(i)))) box.append(btn('+', 'put', () => moveTo(k), { ariaLabel: t.addHere }));
+    return box;
+  }), ...(picking ? [btn(t.newSet, 'put new', () => moveTo('new'))] : []));
+  hand.sort((a, b) => byCol ? col(a) - col(b) || num(a) - num(b) : (num(a) || 99) - (num(b) || 99) || col(a) - col(b));
+  $('hand').replaceChildren(...hand.map(i => tile(i, false, L?.got === i)));
+  const n = placed().length;
+  $('tip').textContent = !nets.some(x => x.ready) ? t.offline : lost && !S ? t.hostGone : pending ? t.sending : !my ? (V.phase === 'play' ? t.turnOf(name(V.turn)) : '') : picking ? t.pick
+    : !work.every(s => checkSet(s)) ? t.fix : !V.opened && n ? t.open(openPoints()) : n ? t.ready : t.yourTurn;
+  const back = picking && [...sel].some(i => own.has(i) && !hand.includes(i));
+  $('acts').replaceChildren(
+    btn(byCol ? t.byNum : t.byCol, 'btn', () => { store.set('byCol', byCol = !byCol); render() }),
+    back ? btn(t.toHand, 'btn', () => moveTo('hand')) : btn(t.undo, 'btn', () => { reset(); render() }, { disabled: !my || setKey(work.map(setKey)) === setKey(V.table.map(setKey)) }),
+    n ? btn(t.end, 'btn go', () => send('play'), { disabled: !my || !canEnd() }) : btn(V.pool ? t.draw : t.pass, 'btn go', () => send('draw'), { disabled: !my }));
+  clock();
+}
+function clock() { const s = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)); $('clock').textContent = V?.phase === 'play' ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : ''; $('clock').classList.toggle('hurry', s <= 20) }
+setInterval(clock, 500);
+
+async function share() {
+  const url = location.href;
+  try { if (navigator.share) return await navigator.share({ title: t.title, url }); await navigator.clipboard.writeText(url); toast(t.copied) }
+  catch (e) { if (e.name !== 'AbortError') prompt(t.share, url) }
+}
+function renderCover() {
+  const top = el('div', { className: 'row' }, el('h1', { textContent: t.title }), langSelect()), card = el('div', { className: 'card' }, top);
+  if (V?.phase === 'end') {
+    const R = V.result, order = V.seats.map((_, i) => i).sort((a, b) => (b === R.winner) - (a === R.winner) || R.val[a] - R.val[b]);
+    top.firstChild.textContent = t.win(V.seats[R.winner].name);
+    card.append(el('ul', { className: 'list' }, ...order.map(i => el('li', {}, el('span', { textContent: V.seats[i].name }),
+      el('span', { textContent: `${t.left} ${R.val[i]} · ${R.gain[i] > 0 ? '+' : ''}${R.gain[i]} → ${t.pts(V.seats[i].score)}` })))));
+    card.append(S ? btn(t.next, 'btn go', () => { S.phase = 'lobby'; commit() }) : el('p', { textContent: t.waitNext }), btn(t.exit, 'btn', askLeave));
+  } else if (V) {
+    card.append(el('p', { textContent: t.roomCode }), el('div', { className: 'code', textContent: room }), btn(t.share, 'btn', share),
+      el('ul', { className: 'list' }, ...V.seats.map((p, i) => el('li', {}, el('span', { textContent: p.name }),
+        el('span', { textContent: [i === 0 && t.host, i === V.me && t.me, p.score && t.pts(p.score)].filter(Boolean).join(' · ') })))),
+      S ? btn(t.start, 'btn go', () => { deal(S, Date.now()); commit() }, { disabled: V.seats.length < 2 }) : el('p', { textContent: t.wait }));
+    if (S && V.seats.length < 2) card.append(el('p', { textContent: nets.some(n => n.ready) ? t.needTwo : t.connecting }));
+    card.append(btn(t.rules, 'btn', showRules), btn(t.exit, 'btn', askLeave));
+  } else if (room) card.append(el('p', { textContent: t.connecting }), btn(t.exit, 'btn', () => leave()));
+  else {
+    const nm = el('input', { value: store.get('name') || '', maxLength: 12, placeholder: t.name, ariaLabel: t.name, autocomplete: 'nickname' });
+    const cd = el('input', { value: invited, maxLength: 6, placeholder: t.code, ariaLabel: t.code, autocomplete: 'off', autocapitalize: 'characters' });
+    const go = f => () => { if (!crypto.subtle) return toast(t.https); if (!nm.value.trim()) { nm.focus(); return toast(t.needName) } store.set('name', nm.value.trim()); f() };
+    const join = go(() => { const c = cd.value.trim().toUpperCase(); /^[A-Z2-9]{6}$/.test(c) ? joinRoom(c) : toast(t.badCode) });
+    nm.oninput = () => store.set('name', nm.value.trim());
+    const f = el('form', { className: 'row', onsubmit(e) { e.preventDefault(); join() } }, cd, el('button', { className: invited ? 'btn go' : 'btn', textContent: t.join }));
+    card.append(el('p', { textContent: t.sub }), nm, ...(invited ? [f] : [btn(t.create, 'btn go', go(() => hostRoom(rand(6)))), f]), btn(t.rules, 'btn', showRules));
+  }
+  $('cover').replaceChildren(card);
+}
+
+// ---------- 시작: 링크의 방 코드가 내가 열던 방이면 방장으로 복구 ----------
+const invited = /^#[A-Z2-9]{6}$/i.test(location.hash) ? location.hash.slice(1).toUpperCase() : '';
+const saved = store.get('host'), why = sessionStorage.getItem('ntwhy' + P);
+sessionStorage.removeItem('ntwhy' + P);
+if (invited && crypto.subtle && saved?.room === invited) hostRoom(invited, saved.S);
+else if (invited && crypto.subtle && store.get('room') === invited && store.get('name')) joinRoom(invited);
+else render();
+if (why) toast(t[why] || '');
+</script>
+</body>
+</html>
